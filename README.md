@@ -10,17 +10,46 @@ Backend), so a behaviour changed there changes in both. core-tui has the same th
 the window: **Library** (your music folder), **Fix** (what is wrong with it) and **Summary**
 (the iPod, its firmware and backups).
 
-## Status
+## Using it
 
-This is the UI foundation and the app shell. The tabs are placeholders for now: empty states,
-plus a few keys that exercise the confirm boxes and notes. The next step is wiring the
-tabs to `session`.
+```
+ ◆ core  Library                                   ● Living Room iPod  Core v0.9.0  12.4 GiB free
+  1 Library · 2 Fix · 3 Summary
+```
+
+Plug the iPod in in disk mode (hold **Select+Play** while it restarts). core-tui looks for it
+every few seconds and reads it when it appears. Every screen shows the keys that work right
+now on its bottom line, and `?` lists them all.
+
+| Tab | Keys |
+| --- | --- |
+| **Library** | `o` choose the music folder · `s` sync (shows the plan first) · `X` sync and remove what is gone · `enter` an album's tracks · `e` eject |
+| **Fix** | `c` check the folder · `space` include or leave out a kind of fix · `a` find covers online · `F` fix all · `Z` undo |
+| **Summary** | `u` check for updates · `U` update Core · `I` install Core · `W` write a firmware file · `b` back up · `R` repair the iPod's library · `n` rename · `A` update core-tui |
+| anywhere | `1` `2` `3` / `tab` switch tabs · `l` log · `r` refresh · `x` stop the running job · `?` help · `q` quit |
+
+A capital key changes something that is hard to take back, and it always asks first.
+Writing firmware asks you to type `write`.
+
+### Permissions
+
+Reading the iPod's raw disk needs permission. If the Summary tab says access was denied,
+run core-tui as root, or give your user access to the disk. core-tui runs the `core` CLI
+beside it for firmware writes, the same way core-app does.
+
+## Install
+
+Each [release](https://github.com/BrandonDedolph/core-tui/releases) carries
+`core-tui-<os>-<arch>` and `core-<os>-<arch>`, each with a `.sha256`. Put both in one folder
+and rename them `core-tui` and `core` (`.exe` on Windows). `A` (update core-tui) replaces
+both. `core self-update` does the same from the CLI side.
 
 ## Build and run
 
 ```sh
 go build ./cmd/core-tui && ./core-tui
 go test ./...
+./scripts/build-all.sh          # dist/: core-tui and core for every platform, with .sha256
 ```
 
 Go 1.27 (`.tool-versions` pins 1.27.4 for asdf). Colours come from the current Omarchy theme
@@ -46,6 +75,10 @@ use (
   notes, the keymap, and confirm boxes. It knows nothing about iPods.
 - `internal/tui` is the app shell: the root model, the screen stack, the header, the tabs,
   the bar and popups.
-- `cmd/core-tui` is `main`.
+- `internal/app` is core-tui's half of `session`: the controller (it runs session's
+  `Workflows`, folds their events into `State` with the `Sequencer`, polls for the iPod, and
+  turns each `session.Question` into a confirm box) and the three tabs that draw `State`.
+- `cmd/core-tui` is `main`. `tools.go` keeps the `core` CLI's dependencies in `go.mod`, so the
+  release builds it from the core-lib version that `go.mod` pins.
 
 The design language is in [docs/DESIGN.md](docs/DESIGN.md).

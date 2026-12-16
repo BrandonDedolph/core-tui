@@ -1,0 +1,33 @@
+# Changelog — core-tui
+
+Each release is a `vX.Y.Z` tag. Its GitHub release carries these notes and the binaries:
+`core-tui-<os>-<arch>` and `core-<os>-<arch>`, each with a `.sha256`.
+
+## v0.1.0 — unreleased
+
+The first release: Core's desktop app, in a terminal.
+
+- **The same three tabs as core-app**:
+  - **Library** is your music folder against the iPod: sync with a preview, and sync and
+    remove, which asks twice.
+  - **Fix** is what is wrong with the folder: names, folders, multi-disc albums, missing and
+    low-resolution covers, duplicates. It has per-kind toggles, cover search, Fix all and
+    Undo.
+  - **Summary** is the iPod: its firmware, update, install, writing a file, backup,
+    repairing its library, rename and eject.
+- **Every action is `core-lib/session`'s**, the same code the window runs. That covers what
+  a job does, what it asks, the write gate, and what runs after it. core-tui only draws it.
+- **Questions are modal boxes.**
+  - A firmware write asks you to type `write`.
+  - Deleting from the iPod takes a capital key.
+  - `esc` always cancels and tells the waiting job so.
+- **Finds the iPod on its own**: it polls every few seconds, reads the iPod when it appears
+  and forgets it when it is unplugged. When raw disk access is denied, it says why.
+- **Updates itself** (`A`): it downloads core-tui and the `core` beside it, checks both
+  against their `.sha256`, gives the terminal back and starts the new version.
+- **Fits any terminal.** A layout test draws every tab and popup at sizes from 30×8 to
+  200×60. It checks that nothing spills and that names from tags can't send escape codes to
+  your terminal. Colours follow the Omarchy theme, or your terminal's own 16.
+
+Built on core-lib `8f1a00f` (pre-v0.1.0). The bundled `core` is built from that same
+version.

@@ -21,6 +21,13 @@ type Options struct {
 	// workflow layer passes its own here; it must give exactly three, in
 	// that order, since the tab row and the 1/2/3 keys name them.
 	Tabs func(st *ui.Styles) [3]Screen
+	// Hook sees every message before the shell routes it; ok true means
+	// it was the hook's own (a job's event, a question) and is done with.
+	// This is how the workflow layer talks to session without the shell
+	// knowing session exists.
+	Hook func(msg tea.Msg, st *ui.Styles) (cmd tea.Cmd, ok bool)
+	// Init is run once at start, beside the shell's own.
+	Init tea.Cmd
 }
 
 // TabNames are the three tabs, in order. They match core-app's window so a
@@ -42,6 +49,8 @@ type Model struct {
 	w, h       int
 	status     []ui.Segment
 	jobRunning func() bool
+	hook       func(tea.Msg, *ui.Styles) (tea.Cmd, bool)
+	init       tea.Cmd
 }
 
 // New builds the shell.
@@ -55,6 +64,8 @@ func New(o Options) *Model {
 		notes:      ui.NewNotes(o.Now),
 		spin:       ui.NewSpinner(o.ASCII),
 		jobRunning: o.JobRunning,
+		hook:       o.Hook,
+		init:       o.Init,
 	}
 	if o.Tick != nil {
 		m.notes.Tick, m.spin.Tick = o.Tick, o.Tick
@@ -80,7 +91,7 @@ func (m *Model) Styles() *ui.Styles { return m.st }
 
 // Init starts whatever ticks the first screen needs (the Library tab's
 // spinner, while it looks for an iPod).
-func (m *Model) Init() tea.Cmd { return m.after() }
+func (m *Model) Init() tea.Cmd { return tea.Batch(m.init, m.after()) }
 
 // Update routes one message. Everything that changes the stack, the tab
 // or the notes happens here — never in View.
@@ -97,6 +108,11 @@ func (m *Model) after() tea.Cmd {
 }
 
 func (m *Model) update(msg tea.Msg) tea.Cmd {
+	if m.hook != nil {
+		if cmd, ok := m.hook(msg, m.st); ok {
+			return cmd
+		}
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height

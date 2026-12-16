@@ -1,0 +1,40 @@
+# Release: on a v* tag, build core-tui and the core CLI beside it for every
+# platform (scripts/build-all.sh: a .sha256 beside each, which self-update
+# verifies against) and attach them to the GitHub release for that tag once
+# it exists. The notes are CHANGELOG.md's section, published by hand
+# (RELEASING.md).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go test ./...
+      - run: ./scripts/build-all.sh
+      - run: ./dist/core-tui-linux-amd64 -version && ./dist/core-linux-amd64 --version
+      - name: Wait for the release, then attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
