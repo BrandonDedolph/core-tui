@@ -50,8 +50,9 @@ type (
 	askMsg        askReq
 	detectTickMsg struct{}
 	detectMsg     struct {
-		key  string
-		news session.DetectNews
+		key    string
+		news   session.DetectNews
+		manual bool // from r, not the poll: the poll's tick is already armed
 	}
 	// changedMsg tells the tabs the model changed; they keep no copy of
 	// it, so this only re-sizes lists and moves cursors into range.
@@ -120,10 +121,23 @@ func (c *Controller) detectTick() tea.Cmd {
 
 // detectNow polls once, off the UI goroutine. Not while a job runs: the
 // job may be the one with the device open, and it ends with a refresh.
+// The poll's result re-arms the next tick: there is one tick chain.
 func (c *Controller) detectNow() tea.Cmd {
-	if c.Run.Busy() {
+	if !c.idle() {
 		return c.detectTick()
 	}
+	return c.look(false)
+}
+
+// lookNow is r with no iPod: one look now, outside the tick chain.
+func (c *Controller) lookNow() tea.Cmd {
+	if !c.idle() {
+		return nil
+	}
+	return c.look(true)
+}
+
+func (c *Controller) look(manual bool) tea.Cmd {
 	be := c.Be
 	return func() tea.Msg {
 		pods, err := be.Detect(context.Background())
@@ -131,7 +145,7 @@ func (c *Controller) detectNow() tea.Cmd {
 		if !n.Found && err != nil {
 			n.Err = session.FirstLine(err.Error())
 		}
-		return detectMsg{key: session.DetectKey(pods, err), news: n}
+		return detectMsg{key: session.DetectKey(pods, err), news: n, manual: manual}
 	}
 }
 
@@ -157,7 +171,15 @@ func (c *Controller) Handle(msg tea.Msg, st *ui.Styles) (cmd tea.Cmd, ok bool) {
 	case detectTickMsg:
 		return c.detectNow(), true
 	case detectMsg:
-		cmds := []tea.Cmd{c.detectTick()}
+		var cmds []tea.Cmd
+		if !msg.manual {
+			cmds = append(cmds, c.detectTick())
+		}
+		if !c.idle() {
+			// a job started after the look was taken: its result is stale,
+			// and the job ends with a refresh of its own
+			return tea.Batch(cmds...), true
+		}
 		if c.det.Change(msg.key) {
 			c.St.Detecting = false
 			refresh := c.St.ApplyDetect(msg.news)
@@ -189,6 +211,9 @@ func (c *Controller) Start(t session.Task) tea.Cmd {
 			return tea.Batch(tui.Notify("job", ui.NoteInfo, t.Reason), changed)
 		}
 		return nil
+	}
+	if c.St.Busy() {
+		return tui.Notify("job", ui.NoteWarn, "Busy — "+jobWords(c.St.Job.Kind)+" is still running")
 	}
 	if err := c.Run.Start(t.Kind, t.Run); err != nil {
 		c.St.Logf("%s: %v", t.Kind, err)
@@ -246,6 +271,11 @@ func (c *Controller) SyncInput() session.SyncInput { return c.St.SyncInputFrom(c
 func (c *Controller) SetSource(path string) tea.Cmd {
 	if path == "" {
 		return nil
+	}
+	if !c.idle() {
+		// A job may be scanning the old folder; switching under it would
+		// file its findings under the new folder's name.
+		return tui.Notify("job", ui.NoteWarn, "Busy — choose the folder again when "+jobWords(c.St.Job.Kind)+" has finished")
 	}
 	if path != c.St.Source {
 		c.St.Report, c.St.ArtCands, c.St.ArtChoices = nil, nil, nil

@@ -39,7 +39,7 @@ func (s *ConfirmScreen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 	if key == ui.CancelKey && then == nil {
 		then = Notify("confirm", ui.NoteInfo, "Cancelled")
 	}
-	return s, tea.Sequence(Pop(), then)
+	return s, tea.Sequence(PopScreen(s), then)
 }
 
 // View draws the box; the root centres it.

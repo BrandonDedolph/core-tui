@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/BrandonDedolph/core-lib/selfupdate"
 	"github.com/BrandonDedolph/core-lib/session"
 	"github.com/BrandonDedolph/core-lib/version"
 	"github.com/BrandonDedolph/core-tui/internal/app"
@@ -32,6 +34,12 @@ func main() {
 	if *showVersion {
 		fmt.Println("core-tui", version.Version)
 		return
+	}
+
+	// What a Windows update left behind (core-tui.old.exe and core.old.exe
+	// can't be deleted while they run): gone now that they aren't.
+	if exe, err := selfupdate.Executable(); err == nil {
+		selfupdate.CleanOld(filepath.Dir(exe))
 	}
 
 	cfgPath, err := session.ConfigPath()

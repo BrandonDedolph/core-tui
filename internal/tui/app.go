@@ -133,6 +133,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case PushMsg:
 		return m.push(msg.Screen)
 	case PopMsg:
+		if msg.Screen != nil {
+			m.remove(msg.Screen)
+			return nil
+		}
 		m.pop()
 		return nil
 	case NoteMsg:
@@ -201,6 +205,16 @@ func (m *Model) push(s Screen) tea.Cmd {
 	}
 	w, h := m.popupContent(m.w, m.h, frameOf(s))
 	return m.updateTop(SizeMsg{w, h})
+}
+
+// remove takes s off the stack, if it is still there.
+func (m *Model) remove(s Screen) {
+	for i := len(m.stack) - 1; i >= 0; i-- {
+		if m.stack[i] == s {
+			m.stack = append(m.stack[:i], m.stack[i+1:]...)
+			return
+		}
+	}
 }
 
 func (m *Model) pop() {

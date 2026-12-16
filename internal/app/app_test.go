@@ -319,3 +319,93 @@ func TestKeymapsValidate(t *testing.T) {
 		}
 	}
 }
+
+// The input box cuts a long value by cells: a path of wide characters
+// used to index past its start and panic.
+func TestInputBoxWideCharacters(t *testing.T) {
+	st := ui.NewStyles(ui.ANSI)
+	s := newInputScreen(st, "Music folder", "hint", "/音楽/"+strings.Repeat("日本語", 30), func(string) tea.Cmd { return nil })
+	for _, w := range []int{20, 40, 80, 120} {
+		for _, l := range strings.Split(s.View(w, 20), "\n") {
+			if ui.Width(l) > w {
+				t.Errorf("width %d: a %d-wide line", w, ui.Width(l))
+			}
+		}
+	}
+}
+
+// r with no iPod looks once; it must not start a second poll loop.
+func TestLookNowDoesNotRearmThePoll(t *testing.T) {
+	c, _ := newTestController()
+	c.detectEvery = time.Hour // armed, so a re-arm would show up as a cmd
+	msg := c.lookNow()().(detectMsg)
+	if !msg.manual {
+		t.Fatal("r's look is not marked manual")
+	}
+	msg.key, msg.news = "none", session.DetectNews{}
+	if cmd, _ := c.Handle(msg, ui.NewStyles(ui.ANSI)); cmd != nil {
+		if _, tick := cmd().(detectTickMsg); tick {
+			t.Error("a manual look re-armed the poll")
+		}
+	}
+}
+
+// A folder chosen while a job runs is refused, not switched under the job.
+func TestSetSourceWhileBusyIsRefused(t *testing.T) {
+	c, _ := newTestController()
+	c.St.Source = "/old"
+	c.St.Job = &session.JobStatus{Kind: session.JobRefresh, Pct: -1}
+	c.SetSource("/new")
+	if c.St.Source != "/old" || len(c.pending) != 0 {
+		t.Errorf("busy SetSource changed things: source %q pending %v", c.St.Source, c.pending)
+	}
+}
+
+// A question box that closes after the job has already asked the next one
+// closes itself, not the new question.
+func TestQuestionClosesItselfNotTheNext(t *testing.T) {
+	c, _ := newTestController()
+	m := tui.New(tui.Options{Tabs: c.Tabs, Hook: c.Handle})
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	st := m.Styles()
+	first := questionScreen(st, askReq{q: &session.Question{Title: "First?"}, reply: make(chan string, 1)})
+	m.Update(tui.PushMsg{Screen: first})
+	_, cmd := first.Update(enter) // answers; its Pop is still in flight
+	second := questionScreen(st, askReq{q: &session.Question{Title: "Second?"}, reply: make(chan string, 1)})
+	m.Update(tui.PushMsg{Screen: second})
+	for _, msg := range drain(cmd) {
+		m.Update(msg)
+	}
+	if !strings.Contains(m.View(), "Second?") {
+		t.Error("the second question was closed by the first's Pop")
+	}
+	if strings.Contains(m.View(), "First?") {
+		t.Error("the first question is still up")
+	}
+}
+
+// drain runs a command and its sequences/batches, returning the messages.
+func drain(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	msg := cmd()
+	var out []tea.Msg
+	switch v := msg.(type) {
+	case tea.BatchMsg:
+		for _, c := range v {
+			out = append(out, drain(c)...)
+		}
+	default:
+		if fmt.Sprintf("%T", msg) == "tea.sequenceMsg" {
+			for _, c := range sequenceCmds(msg) {
+				out = append(out, drain(c)...)
+			}
+			return out
+		}
+		if msg != nil {
+			out = append(out, msg)
+		}
+	}
+	return out
+}

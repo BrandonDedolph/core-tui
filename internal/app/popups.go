@@ -122,7 +122,7 @@ func (s *tracksScreen) View(w, h int) string {
 		right := st.Dim.Render(fmt.Sprintf(" %s %8s", session.Clock(t.Length), ui.HumanBytes(t.Size)))
 		title := ui.Clean(t.Title, 0)
 		if title == "" {
-			title = filepath.Base(t.Path)
+			title = ui.Clean(filepath.Base(t.Path), 0)
 		}
 		line := st.Dim.Render(ui.FitCell(num, 5)) + ui.FitName(title, max(w-5-ui.Width(right), 1)) + right
 		if i == s.cur.sel {
@@ -161,13 +161,13 @@ func (s *inputScreen) Update(msg tea.Msg) (tui.Screen, tea.Cmd) {
 	}
 	switch k.Type {
 	case tea.KeyEsc:
-		return s, tui.Pop()
+		return s, tui.PopScreen(s)
 	case tea.KeyEnter:
 		v := expandHome(strings.TrimSpace(string(s.text)))
 		if v == "" {
 			return s, nil
 		}
-		return s, tea.Sequence(tui.Pop(), s.submit(v))
+		return s, tea.Sequence(tui.PopScreen(s), s.submit(v))
 	case tea.KeyBackspace:
 		if len(s.text) > 0 {
 			s.text = s.text[:len(s.text)-1]
@@ -189,7 +189,10 @@ func (s *inputScreen) View(w, h int) string {
 	field := string(s.text)
 	if ui.Width(field) > inner-2 { // keep the end, where the cursor is, in view
 		r := []rune(field)
-		field = "…" + string(r[len(r)-(inner-3):])
+		for len(r) > 0 && ui.Width(string(r)) > inner-3 { // by cells: CJK is two
+			r = r[1:]
+		}
+		field = "…" + string(r)
 	}
 	lines := ui.Wrap(st.Dim.Render(s.hint), inner)
 	lines = append(lines, "", st.Bright.Render(field)+st.Key.Render("▏"), "",

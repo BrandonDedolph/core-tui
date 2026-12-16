@@ -31,14 +31,17 @@ func (c *Controller) shared(st *ui.Styles) []ui.Binding {
 			Enabled: c.idle, Run: func() tea.Cmd {
 				if !c.St.Device.Found {
 					c.det.Forget()
-					return c.detectNow()
+					return c.lookNow()
 				}
 				return c.Start(c.W.Refresh())
 			}},
 	}
 }
 
-func (c *Controller) idle() bool    { return !c.Run.Busy() }
+// idle: nothing running, by the Runner AND by the model. The Runner goes
+// idle a moment before its Done event is handled; a job started in that
+// gap would have its status overwritten by the old job's Done.
+func (c *Controller) idle() bool    { return !c.Run.Busy() && !c.St.Busy() }
 func (c *Controller) found() bool   { return c.St.Device.Found && !c.St.Ejected }
 func (c *Controller) mounted() bool { return c.found() && c.St.Device.Volume != "" }
 
@@ -183,7 +186,7 @@ func (t *libraryTab) albumRow(a session.Album, sel bool, w int) string {
 	right := st.Dim.Render(fmt.Sprintf("%3d tracks %9s", a.Tracks, ui.HumanBytes(a.Bytes)))
 	name := ui.Clean(a.Title, 0)
 	if name == "" {
-		name = session.FileBase(a.Dir)
+		name = ui.Clean(session.FileBase(a.Dir), 0)
 	}
 	line := mark + " " + ui.FitName(name, max(w-2-ui.Width(right)-1, 1)) + " " + right
 	if sel {
@@ -415,7 +418,7 @@ func (t *summaryTab) View(w, h int) string {
 	}
 	switch {
 	case s.UpdateAvailable():
-		lines = append(lines, row("latest", st.Key.Render(s.Release.Tag)+st.Dim.Render(" — U updates")))
+		lines = append(lines, row("latest", st.Key.Render(ui.Clean(s.Release.Tag, 40))+st.Dim.Render(" — U updates")))
 	case s.Release.Checked:
 		lines = append(lines, row("latest", st.OK.Render(ui.Clean(s.Release.Tag, 40)+" ✓ up to date")))
 	default:

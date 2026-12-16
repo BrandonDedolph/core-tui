@@ -57,8 +57,11 @@ type Spinning interface{ Spinning() bool }
 type (
 	// PushMsg puts a screen on top of the stack.
 	PushMsg struct{ Screen Screen }
-	// PopMsg removes the top screen (back).
-	PopMsg struct{}
+	// PopMsg removes Screen from the stack, wherever it is — or the top
+	// screen when Screen is nil (back). A box that closes itself names
+	// itself: by the time its Pop arrives, a job may already have pushed
+	// the next question over it, and a bare Pop would close that.
+	PopMsg struct{ Screen Screen }
 	// NoteMsg posts a note to the bar (see ui.Notes.Set).
 	NoteMsg struct {
 		Key  string
@@ -86,6 +89,9 @@ func Push(s Screen) tea.Cmd { return func() tea.Msg { return PushMsg{s} } }
 
 // Pop returns a command that pops the top screen.
 func Pop() tea.Cmd { return func() tea.Msg { return PopMsg{} } }
+
+// PopScreen returns a command that removes s, wherever it is on the stack.
+func PopScreen(s Screen) tea.Cmd { return func() tea.Msg { return PopMsg{s} } }
 
 // Notify returns a command that posts a note.
 func Notify(key string, kind ui.NoteKind, text string) tea.Cmd {

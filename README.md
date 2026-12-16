@@ -44,6 +44,9 @@ Each [release](https://github.com/BrandonDedolph/core-tui/releases) carries
 and rename them `core-tui` and `core` (`.exe` on Windows). `A` (update core-tui) replaces
 both. `core self-update` does the same from the CLI side.
 
+Keep core-tui in its own folder, not beside core-app: each front end's `core` is built for it
+and updates with it, and two front ends sharing one `core` would overwrite each other's.
+
 ## Build and run
 
 ```sh
