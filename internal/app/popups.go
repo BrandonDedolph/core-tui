@@ -138,17 +138,29 @@ func (s *tracksScreen) Keys() ui.Keymap {
 }
 
 // inputScreen asks for one line of text: a folder, a file, a name. enter
-// submits, esc backs out. Paths get ~ expanded.
+// submits, esc backs out. A path box (paths) completes folder names on tab,
+// as a shell does, and takes a path dragged in from a file manager (which
+// terminals paste quoted, or with its spaces escaped).
 type inputScreen struct {
 	st     *ui.Styles
 	title  string
 	hint   string
 	text   []rune
 	submit func(string) tea.Cmd
+	paths  bool
+	files  bool     // complete file names too, not only folders
+	cands  []string // what tab found when it could not finish the name
 }
 
 func newInputScreen(st *ui.Styles, title, hint, value string, submit func(string) tea.Cmd) *inputScreen {
 	return &inputScreen{st: st, title: title, hint: hint, text: []rune(value), submit: submit}
+}
+
+// newPathScreen is an inputScreen for a folder or file path.
+func newPathScreen(st *ui.Styles, title, hint, value string, submit func(string) tea.Cmd) *inputScreen {
+	s := newInputScreen(st, title, hint, value, submit)
+	s.paths = true
+	return s
 }
 
 func (s *inputScreen) Title() string    { return s.title }
@@ -159,15 +171,25 @@ func (s *inputScreen) Update(msg tea.Msg) (tui.Screen, tea.Cmd) {
 	if !ok {
 		return s, nil
 	}
+	if k.Type != tea.KeyTab {
+		s.cands = nil
+	}
 	switch k.Type {
 	case tea.KeyEsc:
 		return s, tui.PopScreen(s)
 	case tea.KeyEnter:
-		v := expandHome(strings.TrimSpace(string(s.text)))
+		v := strings.TrimSpace(string(s.text))
+		if s.paths {
+			v = expandHome(unquotePath(v))
+		}
 		if v == "" {
 			return s, nil
 		}
 		return s, tea.Sequence(tui.PopScreen(s), s.submit(v))
+	case tea.KeyTab:
+		if s.paths {
+			s.complete()
+		}
 	case tea.KeyBackspace:
 		if len(s.text) > 0 {
 			s.text = s.text[:len(s.text)-1]
@@ -180,6 +202,84 @@ func (s *inputScreen) Update(msg tea.Msg) (tui.Screen, tea.Cmd) {
 		}
 	}
 	return s, nil
+}
+
+// complete finishes the last path element from the folders that start
+// with it: all of it when one matches, the common part when several do
+// (and they are listed under the box).
+func (s *inputScreen) complete() {
+	typed := unquotePath(string(s.text))
+	full := expandHome(typed)
+	dir, base := filepath.Split(full)
+	if dir == "" {
+		dir = "."
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var names []string
+	for _, e := range ents {
+		n := e.Name()
+		if !strings.HasPrefix(strings.ToLower(n), strings.ToLower(base)) {
+			continue
+		}
+		if strings.HasPrefix(n, ".") && !strings.HasPrefix(base, ".") {
+			continue // hidden, unless asked for
+		}
+		if isDir(filepath.Join(dir, n), e) {
+			names = append(names, n+string(filepath.Separator))
+		} else if s.files {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	common := names[0]
+	for _, n := range names[1:] {
+		common = commonPrefixFold(common, n)
+	}
+	head := typed[:len(typed)-len(base)]
+	if len(names) == 1 {
+		s.text = []rune(head + names[0])
+		return
+	}
+	s.text = []rune(head + common)
+	s.cands = names
+}
+
+func isDir(p string, e os.DirEntry) bool {
+	if e.IsDir() {
+		return true
+	}
+	st, err := os.Stat(p) // a symlink to a folder counts
+	return err == nil && st.IsDir()
+}
+
+func commonPrefixFold(a, b string) string {
+	ra, rb := []rune(a), []rune(b)
+	n := 0
+	for n < len(ra) && n < len(rb) && strings.EqualFold(string(ra[n]), string(rb[n])) {
+		n++
+	}
+	return string(ra[:n])
+}
+
+// unquotePath undoes what a terminal does to a dragged-in path: 'quotes',
+// "quotes", or backslash-escaped spaces.
+func unquotePath(p string) string {
+	p = strings.TrimSpace(p)
+	if len(p) >= 2 && (p[0] == '\'' || p[0] == '"') && p[len(p)-1] == p[0] {
+		return p[1 : len(p)-1]
+	}
+	if strings.HasPrefix(p, "file://") {
+		p = strings.TrimPrefix(p, "file://")
+	}
+	if filepath.Separator == '/' {
+		p = strings.NewReplacer(`\ `, " ", `\(`, "(", `\)`, ")", `\[`, "[", `\]`, "]", `\'`, "'", `\&`, "&").Replace(p)
+	}
+	return p
 }
 
 func (s *inputScreen) View(w, h int) string {
@@ -195,8 +295,28 @@ func (s *inputScreen) View(w, h int) string {
 		field = "…" + string(r)
 	}
 	lines := ui.Wrap(st.Dim.Render(s.hint), inner)
-	lines = append(lines, "", st.Bright.Render(field)+st.Key.Render("▏"), "",
-		st.Key.Render("enter")+st.Dim.Render(" ok  ")+st.Key.Render("esc")+st.Dim.Render(" cancel  ")+st.Key.Render("ctrl+u")+st.Dim.Render(" clear"))
+	lines = append(lines, "", st.Bright.Render(field)+st.Key.Render("▏"))
+	if len(s.cands) > 0 {
+		shown := s.cands
+		if len(shown) > 6 {
+			shown = shown[:6]
+		}
+		var c []string
+		for _, n := range shown {
+			c = append(c, ui.Clean(n, 0))
+		}
+		more := ""
+		if len(s.cands) > len(shown) {
+			more = fmt.Sprintf("  … %d more", len(s.cands)-len(shown))
+		}
+		lines = append(lines, ui.Wrap(st.Dim.Render(strings.Join(c, "   ")+more), inner)...)
+	}
+	keys := st.Key.Render("enter") + st.Dim.Render(" ok  ") + st.Key.Render("esc") + st.Dim.Render(" cancel  ")
+	if s.paths {
+		keys += st.Key.Render("tab") + st.Dim.Render(" complete  ")
+	}
+	keys += st.Key.Render("ctrl+u") + st.Dim.Render(" clear")
+	lines = append(lines, "", ui.Truncate(keys, inner))
 	box := st.Box(s.title, lines, inner, st.Theme.Accent, true)
 	return strings.Join(ui.Clip(box, w), "\n")
 }

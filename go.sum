@@ -1,5 +1,5 @@
-github.com/BrandonDedolph/core-lib v0.0.0-20261216234658-7c98b0ac2e28 h1:QThljmcysSfZB9Yq6NHvcoOZ3YVKFccnCzAMmTnqHb0=
-github.com/BrandonDedolph/core-lib v0.0.0-20261216234658-7c98b0ac2e28/go.mod h1:jA5NDwcjqjDyG81zVyqqQ1bbQBtfUGE0E26r/rL1tc0=
+github.com/BrandonDedolph/core-lib v0.0.0-20261216235315-4384a001ec65 h1:/N9JMoDmB0O7UuXN8MsgCohzwx3gAMi3aHoyjD4nl+Y=
+github.com/BrandonDedolph/core-lib v0.0.0-20261216235315-4384a001ec65/go.mod h1:jA5NDwcjqjDyG81zVyqqQ1bbQBtfUGE0E26r/rL1tc0=
 github.com/aymanbagabas/go-osc52/v2 v2.0.1 h1:HwpRHbFMcZLEVr42D4p7XBqjyuxQH5SMiErDT4WkJ2k=
 github.com/aymanbagabas/go-osc52/v2 v2.0.1/go.mod h1:uYgXzlJ7ZpABp8OJ+exZzJJhRNQ2ASbcXHWsFqH8hp8=
 github.com/charmbracelet/bubbletea v1.3.11 h1:WwUn0joW0ZisQUYyXsBHcl2LJTOzq9vSevGgDLe0KXk=

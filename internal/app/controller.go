@@ -38,6 +38,8 @@ type Controller struct {
 	// sudoCmd builds the process a write runs as root; tests swap it.
 	sudoCmd func(exe string, args []string) *exec.Cmd
 	now     func() time.Time
+	// lastAddDir is where the next Add to iPod folder pick starts.
+	lastAddDir string
 	// detectEvery is the poll's interval; 0 turns the poll off (tests).
 	detectEvery time.Duration
 }

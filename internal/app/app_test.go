@@ -14,7 +14,9 @@ import (
 	"github.com/BrandonDedolph/core-lib/disk"
 	"github.com/BrandonDedolph/core-lib/doctor"
 	"github.com/BrandonDedolph/core-lib/fwpart"
+	"github.com/BrandonDedolph/core-lib/library"
 	"github.com/BrandonDedolph/core-lib/session"
+	"github.com/BrandonDedolph/core-lib/syncer"
 	"github.com/BrandonDedolph/core-tui/internal/tui"
 	"github.com/BrandonDedolph/core-tui/internal/ui"
 )
@@ -26,6 +28,16 @@ type fakeBackend struct {
 	session.Backend
 	mu    sync.Mutex
 	calls []string
+	syncs []syncer.Options
+}
+
+// Sync records what it was asked and plans nothing: no files, no device.
+func (f *fakeBackend) Sync(_ context.Context, o syncer.Options, _ func(session.Event)) (*syncer.Plan, error) {
+	f.called("sync")
+	f.mu.Lock()
+	f.syncs = append(f.syncs, o)
+	f.mu.Unlock()
+	return &syncer.Plan{Scan: &library.Scan{}}, nil
 }
 
 func (f *fakeBackend) called(s string) {
@@ -273,6 +285,20 @@ func TestLayoutSweep(t *testing.T) {
 		"tracks": func(st *ui.Styles) tui.Screen { return newTracksScreen(st, c.St.Albums[3]) },
 		"input": func(st *ui.Styles) tui.Screen {
 			return newInputScreen(st, "Music folder", "hint", c.St.Source, func(string) tea.Cmd { return nil })
+		},
+		"add": func(st *ui.Styles) tui.Screen {
+			s := newAddScreen(c, st)
+			for i := 0; i < 30; i++ {
+				s.folders = append(s.folders, fmt.Sprintf("/home/someone/Downloads/%d %s", i, strings.Repeat("長い名前 ", i%7)))
+			}
+			return s
+		},
+		"path": func(st *ui.Styles) tui.Screen {
+			s := newPathScreen(st, "Folder to add", "hint", c.St.Source, nil)
+			for i := 0; i < 20; i++ {
+				s.cands = append(s.cands, fmt.Sprintf("Candidate folder %d %s/", i, strings.Repeat("x", i)))
+			}
+			return s
 		},
 		"write": func(st *ui.Styles) tui.Screen {
 			return questionScreen(st, askReq{q: &session.Question{Kind: session.AskWrite, Title: "Install Core?",

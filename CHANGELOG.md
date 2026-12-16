@@ -15,6 +15,14 @@ The first release: Core's desktop app, in a terminal.
     Undo.
   - **Summary** is the iPod: its firmware, update, install, writing a file, backup,
     repairing its library, rename and eject.
+- **Two ways to fill the iPod.**
+  - **Mirror a library** (`o`, `s`): the iPod matches one music folder.
+  - **Add to iPod** (`a`): a few new album folders go onto the iPod next to what is there.
+    Nothing is removed and no music folder is needed. Folders are named from their tags when
+    their names don't say "Artist - Album".
+  - Path boxes complete on `tab` and take a folder dragged in from a file manager.
+- **Firmware writes run `sudo core …` in the same terminal.** You type `write`, then sudo asks
+  for your password, the write prints its progress, and Enter brings core-tui back.
 - **Every action is `core-lib/session`'s**, the same code the window runs. That covers what
   a job does, what it asks, the write gate, and what runs after it. core-tui only draws it.
 - **Questions are modal boxes.**
@@ -29,5 +37,5 @@ The first release: Core's desktop app, in a terminal.
   200×60. It checks that nothing spills and that names from tags can't send escape codes to
   your terminal. Colours follow the Omarchy theme, or your terminal's own 16.
 
-Built on core-lib `7c98b0ac2e28` (pre-v0.1.0). The bundled `core` is built from that same
+Built on core-lib `4384a001ec65` (pre-v0.1.0). The bundled `core` is built from that same
 version.

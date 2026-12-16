@@ -17,13 +17,22 @@ the window: **Library** (your music folder), **Fix** (what is wrong with it) and
   1 Library · 2 Fix · 3 Summary
 ```
 
+There are two ways to fill the iPod, both on the Library tab:
+
+- **Mirror a library** (`o`, then `s`). Your whole collection lives in one folder on this
+  computer, and a sync makes the iPod match it. `X` also removes what you deleted from the
+  folder.
+- **Add to iPod** (`a`). You just have a few new albums. Pick their folders (album folders, or
+  folders of albums, named however you like: the tags name them). They're copied next to what's
+  on the iPod. Nothing is removed, playlists are left alone, and you don't need a music folder.
+
 Plug the iPod in in disk mode (hold **Select+Play** while it restarts). core-tui looks for it
 every few seconds and reads it when it appears. Every screen shows the keys that work right
 now on its bottom line, and `?` lists them all.
 
 | Tab | Keys |
 | --- | --- |
-| **Library** | `o` choose the music folder · `s` sync (shows the plan first) · `X` sync and remove what is gone · `enter` an album's tracks · `e` eject |
+| **Library** | `o` choose the music folder · `s` sync (shows the plan first) · `X` sync and remove what is gone · `a` add folders to the iPod · `enter` an album's tracks · `e` eject |
 | **Fix** | `c` check the folder · `space` include or leave out a kind of fix · `a` find covers online · `F` fix all · `Z` undo |
 | **Summary** | `u` check for updates · `U` update Core · `I` install Core · `W` write a firmware file · `b` back up · `R` repair the iPod's library · `n` rename · `A` update core-tui |
 | anywhere | `1` `2` `3` / `tab` switch tabs · `l` log · `r` refresh · `x` stop the running job · `?` help · `q` quit |

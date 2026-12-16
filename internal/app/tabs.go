@@ -87,10 +87,15 @@ func (t *libraryTab) Keys() ui.Keymap {
 			Enabled: func() bool { return t.selected() != nil }, Run: func() tea.Cmd {
 				return tui.Push(newTracksScreen(st, *t.selected()))
 			}},
-		{Keys: []string{"o"}, Label: "folder", Help: "choose the music folder", Group: "Library", Enabled: c.idle,
+		{Keys: []string{"o"}, Label: "music folder", Help: "choose the library the iPod mirrors (sync makes the iPod match it)", Group: "Library", Enabled: c.idle,
 			Run: func() tea.Cmd {
-				return tui.Push(newInputScreen(st, "Music folder", "The folder your albums are in, one folder per album.", c.St.Source, c.SetSource))
+				return tui.Push(newPathScreen(st, "Music folder",
+					"The library the iPod should mirror: one folder per album. Sync makes the iPod match it.",
+					tildeHome(c.St.Source), c.SetSource))
 			}},
+		{Keys: []string{"a"}, Label: "add to iPod", Help: "put a few new album folders on the iPod beside what is there (no music folder needed)",
+			Group: "Library", Enabled: func() bool { return c.idle() && c.mounted() },
+			Run: func() tea.Cmd { return tui.Push(newAddScreen(c, st)) }},
 		{Keys: []string{"s"}, Label: "sync", Help: "copy what the iPod is missing (shows the plan first)", Group: "Library",
 			Enabled: canSync, Run: func() tea.Cmd { return c.Start(c.W.SyncPreview(c.SyncInput())) }},
 		{Keys: []string{"X"}, Label: "sync+remove", Help: "sync, then remove from the iPod what is no longer in the folder (asks twice)",
@@ -113,7 +118,10 @@ func (t *libraryTab) View(w, h int) string {
 	s, st := t.c.St, t.st
 	if s.Source == "" {
 		return emptyState(st, "Library", w, h,
-			st.Dim.Render("No music folder yet. Press ")+st.Key.Render("o")+st.Dim.Render(" to choose the folder your albums are in."),
+			st.Bright.Render("Two ways to fill the iPod:"),
+			st.Key.Render("o")+st.Dim.Render("  Keep your whole library on this computer? Choose that music folder, and ")+
+				st.Key.Render("s")+st.Dim.Render(" syncs the iPod to match it."),
+			st.Key.Render("a")+st.Dim.Render("  Just have some new albums? Add those folders to the iPod, beside what is there. Nothing is removed."),
 			t.deviceLine())
 	}
 	if len(s.Albums) == 0 {
@@ -362,10 +370,12 @@ func (t *summaryTab) Keys() ui.Keymap {
 			Run: func() tea.Cmd { return c.Start(c.W.Install(s.Gate("Install Core"), s.Release, s.InstallFile)) }},
 		{Keys: []string{"W"}, Label: "write file", Help: "write a firmware image you have (asks you to type \"write\")",
 			Group: "Firmware", Danger: true, Enabled: ready, Run: func() tea.Cmd {
-				return tui.Push(newInputScreen(st, "Firmware file", "The image to write, e.g. ~/Downloads/core.bin.", s.FlashFile, func(p string) tea.Cmd {
+				fs := newPathScreen(st, "Firmware file", "The image to write, e.g. ~/Downloads/core.bin. tab completes.", tildeHome(s.FlashFile), func(p string) tea.Cmd {
 					s.FlashFile = p
 					return c.Start(c.W.Flash(s.Gate("Write "+session.FileBase(p)), p))
-				}))
+				})
+				fs.files = true
+				return tui.Push(fs)
 			}},
 		{Keys: []string{"b"}, Label: "backup", Help: "save the iPod's firmware partition", Group: "Firmware",
 			Enabled: ready, Run: func() tea.Cmd { return c.Start(c.W.Backup(s.Device.Serial)) }},
