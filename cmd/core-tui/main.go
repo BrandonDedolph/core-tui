@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -51,7 +52,11 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "core-tui: reading", cfgPath+":", err)
 	}
-	c := app.NewController(session.NewRealBackend(cfg.BackupDir), cfg, cfgPath)
+	be := session.NewRealBackend(cfg.BackupDir)
+	c := app.NewController(be, cfg, cfgPath)
+	if runtime.GOOS != "windows" {
+		be.Sudo = c.Sudo // writes run `sudo core …` in this terminal
+	}
 	c.St.Logf("core-tui %s", version.Version)
 	if c.St.CLIPath != "" {
 		c.St.Logf("core CLI: %s", c.St.CLIPath)

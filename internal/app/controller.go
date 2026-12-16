@@ -7,6 +7,7 @@ package app
 
 import (
 	"context"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -33,6 +34,9 @@ type Controller struct {
 	det     session.Detector
 	pending []session.Next // follow-ups waiting for the Runner to be free
 	asks    chan askReq
+	sudos   chan sudoReq
+	// sudoCmd builds the process a write runs as root; tests swap it.
+	sudoCmd func(exe string, args []string) *exec.Cmd
 	now     func() time.Time
 	// detectEvery is the poll's interval; 0 turns the poll off (tests).
 	detectEvery time.Duration
@@ -68,6 +72,8 @@ func NewController(be session.Backend, cfg session.Config, cfgPath string) *Cont
 		Be:          be,
 		Run:         session.NewRunner(),
 		asks:        make(chan askReq),
+		sudos:       make(chan sudoReq),
+		sudoCmd:     sudoCommand,
 		now:         time.Now,
 		detectEvery: session.DetectInterval,
 	}
@@ -100,7 +106,7 @@ func (c *Controller) ask(ctx context.Context, q *session.Question) (string, erro
 
 // Init starts listening and the first look for an iPod.
 func (c *Controller) Init() tea.Cmd {
-	return tea.Batch(c.waitEvent(), c.waitAsk(), c.detectNow())
+	return tea.Batch(c.waitEvent(), c.waitAsk(), c.waitSudo(), c.detectNow())
 }
 
 func (c *Controller) waitEvent() tea.Cmd {
@@ -166,6 +172,11 @@ func (c *Controller) Handle(msg tea.Msg, st *ui.Styles) (cmd tea.Cmd, ok bool) {
 			cmds = append(cmds, c.runPending())
 		}
 		return tea.Batch(cmds...), true
+	case sudoMsg:
+		return tea.Batch(c.waitSudo(), c.runSudo(sudoReq(msg))), true
+	case sudoDoneMsg:
+		c.sudoDone(msg)
+		return nil, true
 	case askMsg:
 		return tea.Batch(c.waitAsk(), tui.Push(questionScreen(st, askReq(msg)))), true
 	case detectTickMsg:
@@ -312,7 +323,7 @@ func (c *Controller) noteFor(e session.Event) tea.Cmd {
 		}
 		return func() tea.Msg { return tui.ClearNoteMsg{Key: "job"} }
 	case session.EventError:
-		return tui.Notify("job", ui.NoteErr, e.Job.String()+" failed — "+ui.Clean(session.FirstLine(e.Text), 200))
+		return tui.Notify("job", ui.NoteErr, e.Job.String()+" failed — "+ui.Clean(session.FirstLine(e.Text), 200)+" (l: the whole story)")
 	}
 	return nil
 }
