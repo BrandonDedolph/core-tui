@@ -14,7 +14,11 @@ import (
 
 // Tabs builds the three tabs over c, for tui.Options.Tabs.
 func (c *Controller) Tabs(st *ui.Styles) [3]tui.Screen {
-	return [3]tui.Screen{&libraryTab{c: c, st: st}, &fixTab{c: c, st: st}, &summaryTab{c: c, st: st}}
+	return [3]tui.Screen{
+		&withJob{&libraryTab{c: c, st: st}, c, st},
+		&withJob{&fixTab{c: c, st: st}, c, st},
+		&withJob{&summaryTab{c: c, st: st}, c, st},
+	}
 }
 
 // shared are the keys every tab has: the log, and looking again.
@@ -470,21 +474,9 @@ func (t *summaryTab) View(w, h int) string {
 	if s.Notice != "" {
 		lines = append(append(lines, ""), ui.Wrap(st.Dim.Render(ui.Clean(s.Notice, 0)), inner)...)
 	}
-	if s.Busy() {
-		lines = append(lines, "", t.jobLine(inner))
-	}
 	return strings.Join(st.Panel("Summary", lines, w, h, true), "\n")
 }
 
-// jobLine is the running job's progress bar, if it reports one.
-func (t *summaryTab) jobLine(w int) string {
-	j, st := t.c.St.Job, t.st
-	text := st.Warn.Render(t.spin + " " + jobWords(j.Kind))
-	if j.Pct < 0 {
-		return text
-	}
-	return text + " " + st.Progress(float64(j.Pct), max(w-ui.Width(text)-1, 1), st.Theme.Accent, st.Theme.Muted)
-}
 
 // emptyState draws a tab's empty state: a panel of dim sentences, the key
 // they teach in accent.

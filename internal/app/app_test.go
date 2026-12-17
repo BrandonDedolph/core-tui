@@ -435,3 +435,33 @@ func drain(cmd tea.Cmd) []tea.Msg {
 	}
 	return out
 }
+
+// While a job runs, every tab shows what it is doing, and the panel fits
+// at every size.
+func TestJobPanelOnEveryTab(t *testing.T) {
+	c := populated(t)
+	c.St.Job = &session.JobStatus{Kind: session.JobSync, Pct: -1}
+	c.jobStart, c.jobFrac, c.jobItem = c.now().Add(-95*time.Second), 0.4, "Artist C - Green (2024) with a "+strings.Repeat("long ", 20)+"name"
+	for _, sz := range [][2]int{{30, 8}, {40, 12}, {80, 24}, {120, 40}, {200, 60}} {
+		for tab := 0; tab < 3; tab++ {
+			m := tui.New(tui.Options{Tabs: c.Tabs, Hook: c.Handle})
+			m.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+			for i := 0; i < tab; i++ {
+				m.Update(tea.KeyMsg{Type: tea.KeyTab})
+			}
+			out := m.View()
+			lines := strings.Split(out, "\n")
+			if len(lines) > sz[1] {
+				t.Errorf("tab %d %dx%d: %d lines", tab, sz[0], sz[1], len(lines))
+			}
+			for i, l := range lines {
+				if ui.Width(l) > sz[0] {
+					t.Errorf("tab %d %dx%d: line %d is %d wide", tab, sz[0], sz[1], i, ui.Width(l))
+				}
+			}
+			if sz[1] >= 24 && (!strings.Contains(out, "40%") || !strings.Contains(out, "1:35")) {
+				t.Errorf("tab %d %dx%d: no progress shown:\n%s", tab, sz[0], sz[1], out)
+			}
+		}
+	}
+}

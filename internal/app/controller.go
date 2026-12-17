@@ -38,6 +38,12 @@ type Controller struct {
 	// sudoCmd builds the process a write runs as root; tests swap it.
 	sudoCmd func(exe string, args []string) *exec.Cmd
 	now     func() time.Time
+	// The running job as the progress panel shows it: when it started, the
+	// last fraction it reported (kept across the phase messages between
+	// albums, which carry none), and the item it is on.
+	jobStart time.Time
+	jobFrac  float64
+	jobItem  string
 	// lastAddDir is where the next Add to iPod folder pick starts.
 	lastAddDir string
 	// detectEvery is the poll's interval; 0 turns the poll off (tests).
@@ -163,6 +169,14 @@ func (c *Controller) Handle(msg tea.Msg, st *ui.Styles) (cmd tea.Cmd, ok bool) {
 	switch msg := msg.(type) {
 	case eventMsg:
 		e := session.Event(msg)
+		if e.Kind == session.EventProgress {
+			if e.Pct >= 0 {
+				c.jobFrac = float64(e.Pct)
+			}
+			if e.Text != "" {
+				c.jobItem = e.Text
+			}
+		}
 		next := c.seq.Event(c.St, &c.Cfg, e, c.now())
 		c.pending = append(c.pending, next...)
 		cmds := []tea.Cmd{c.waitEvent(), c.noteFor(e), c.status(st), changed}
@@ -233,6 +247,7 @@ func (c *Controller) Start(t session.Task) tea.Cmd {
 		return tui.Notify("job", ui.NoteWarn, "Busy — "+c.St.Job.Kind.String()+" is still running")
 	}
 	c.St.Job = &session.JobStatus{Kind: t.Kind, Pct: -1}
+	c.jobStart, c.jobFrac, c.jobItem = c.now(), -1, ""
 	c.St.Notice = ""
 	c.St.Logf("--- %s ---", t.Kind)
 	return tea.Batch(tui.Notify("job", ui.NoteBusy, jobWords(t.Kind)+"…"), changed)
