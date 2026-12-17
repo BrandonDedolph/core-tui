@@ -429,6 +429,8 @@ func (t *summaryTab) View(w, h int) string {
 	switch {
 	case s.UpdateAvailable():
 		lines = append(lines, row("latest", st.Key.Render(ui.Clean(s.Release.Tag, 40))+st.Dim.Render(" — U updates")))
+	case s.FirmwareAhead():
+		lines = append(lines, row("latest", ui.Clean(s.Release.Tag, 40)+st.Dim.Render(" — the iPod runs a newer build than this release")))
 	case s.Release.Checked:
 		lines = append(lines, row("latest", st.OK.Render(ui.Clean(s.Release.Tag, 40)+" ✓ up to date")))
 	default:

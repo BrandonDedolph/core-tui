@@ -23,6 +23,8 @@ The first release: Core's desktop app, in a terminal.
   - Path boxes complete on `tab` and take a folder dragged in from a file manager.
 - **Firmware writes run `sudo core …` in the same terminal.** You type `write`, then sudo asks
   for your password, the write prints its progress, and Enter brings core-tui back.
+- **It won't offer an "update" that goes backwards.** When the iPod runs a development build
+  past the latest release, Summary says so, and `U` stays off.
 - **Every action is `core-lib/session`'s**, the same code the window runs. That covers what
   a job does, what it asks, the write gate, and what runs after it. core-tui only draws it.
 - **Questions are modal boxes.**
@@ -37,5 +39,5 @@ The first release: Core's desktop app, in a terminal.
   200×60. It checks that nothing spills and that names from tags can't send escape codes to
   your terminal. Colours follow the Omarchy theme, or your terminal's own 16.
 
-Built on core-lib `4384a001ec65` (pre-v0.1.0). The bundled `core` is built from that same
+Built on core-lib `7eaf3f51db72` (pre-v0.1.0). The bundled `core` is built from that same
 version.
