@@ -208,9 +208,16 @@ func (s *inputScreen) Update(msg tea.Msg) (tui.Screen, tea.Cmd) {
 // with it: all of it when one matches, the common part when several do
 // (and they are listed under the box).
 func (s *inputScreen) complete() {
+	// Split what was TYPED, and expand ~ only for reading the folder: head
+	// and base then come from the same string. (Splitting the expanded
+	// path instead read "~/" as /home/me, whose last element is longer
+	// than what was typed, and the slice below went negative.)
 	typed := unquotePath(string(s.text))
-	full := expandHome(typed)
-	dir, base := filepath.Split(full)
+	if typed == "~" {
+		typed = "~" + string(filepath.Separator)
+	}
+	head, base := filepath.Split(typed)
+	dir := expandHome(head)
 	if dir == "" {
 		dir = "."
 	}
@@ -240,7 +247,6 @@ func (s *inputScreen) complete() {
 	for _, n := range names[1:] {
 		common = commonPrefixFold(common, n)
 	}
-	head := typed[:len(typed)-len(base)]
 	if len(names) == 1 {
 		s.text = []rune(head + names[0])
 		return

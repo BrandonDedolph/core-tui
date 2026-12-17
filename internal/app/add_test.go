@@ -118,3 +118,20 @@ func TestAddScreenStartsTheAdd(t *testing.T) {
 		t.Errorf("the add was asked as %+v", o)
 	}
 }
+
+// Tab on "~" and "~/" used to panic: the ~ was expanded before the split.
+func TestPathCompletionFromHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	os.MkdirAll(filepath.Join(home, "Music"), 0o755)
+	st := ui.NewStyles(ui.ANSI)
+	for _, in := range []string{"~", "~/", "~/Mu", "~/Music/", "", "Mu", "/", "'~/Mu'", "~/nope/x"} {
+		s := newPathScreen(st, "t", "h", in, nil)
+		s.Update(tea.KeyMsg{Type: tea.KeyTab}) // must not panic
+		if in == "~" || in == "~/" || in == "~/Mu" || in == "'~/Mu'" {
+			if got := string(s.text); got != "~/Music/" {
+				t.Errorf("%q + tab = %q, want ~/Music/", in, got)
+			}
+		}
+	}
+}
