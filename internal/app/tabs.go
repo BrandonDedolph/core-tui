@@ -409,11 +409,15 @@ func (t *summaryTab) View(w, h int) string {
 	row := func(label, value string) string {
 		return st.Dim.Render(ui.FitCell(label, 14)) + ui.Truncate(value, max(inner-14, 1))
 	}
-	lines := []string{
-		row("iPod", st.Bright.Render(deviceName(s))+st.Dim.Render(" · "+session.ModelWords(d.Model))),
-		row("serial", ui.Clean(d.Serial, 40)),
-		row("disk", ui.Clean(d.Path, 80)+st.Dim.Render(" · "+ui.HumanBytes(d.Size))),
+	ipod := st.Bright.Render(deviceName(s))
+	if model := session.ModelWords(d.Model); model != deviceName(s) {
+		ipod += st.Dim.Render(" · " + model) // only when the name isn't already the model
 	}
+	lines := []string{row("iPod", ipod)}
+	if d.Serial != "" {
+		lines = append(lines, row("serial", ui.Clean(d.Serial, 40)))
+	}
+	lines = append(lines, row("disk", ui.Clean(d.Path, 80)+st.Dim.Render(" · "+ui.HumanBytes(d.Size))))
 	if d.Volume != "" {
 		lines = append(lines, row("music volume", ui.Clean(d.Volume, 80)+st.Dim.Render(fmt.Sprintf(" · %s free of %s", ui.HumanBytes(d.Free), ui.HumanBytes(d.Capacity)))))
 	}
