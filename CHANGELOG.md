@@ -41,5 +41,5 @@ The first release: Core's desktop app, in a terminal.
   200×60. It checks that nothing spills and that names from tags can't send escape codes to
   your terminal. Colours follow the Omarchy theme, or your terminal's own 16.
 
-Built on core-lib `d0a6fa945903` (pre-v0.1.0). The bundled `core` is built from that same
+Built on core-lib `2f003fe3bec6` (pre-v0.1.0). The bundled `core` is built from that same
 version.

@@ -3,7 +3,7 @@ module github.com/BrandonDedolph/core-tui
 go 1.27
 
 require (
-	github.com/BrandonDedolph/core-lib v0.0.0-20261217005036-d0a6fa945903
+	github.com/BrandonDedolph/core-lib v0.0.0-20261218015145-2f003fe3bec6
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/x/ansi v0.11.6
